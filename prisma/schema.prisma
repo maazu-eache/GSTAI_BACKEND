@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  email        String     @unique
+  passwordHash String
+  name         String
+  role         String     @default("USER")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  businesses    Business[]
+  notifications Notification[]
+}
+
+model Business {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String    @db.ObjectId
+  legalName    String
+  tradeName    String?
+  gstin        String    @unique
+  pan          String
+  businessType String
+  address      String
+  state        String
+  financialYear String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user         User      @relation(fields: [userId], references: [id])
+  invoices     Invoice[]
+  returns      GSTReturn[]
+}
+
+model Invoice {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  businessId    String    @db.ObjectId
+  type          String    // "SALES" or "PURCHASE"
+  invoiceNumber String
+  date          DateTime
+  taxableValue  Float
+  cgst          Float     @default(0)
+  sgst          Float     @default(0)
+  igst          Float     @default(0)
+  cess          Float     @default(0)
+  hsn           String?
+  customerGstin String?
+  state         String?
+  status        String    @default("PENDING") // PENDING, VALIDATED, ERROR
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  business      Business  @relation(fields: [businessId], references: [id])
+  errors        ValidationError[]
+}
+
+model ValidationError {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId      String    @db.ObjectId
+  issue          String
+  severity       String    // HIGH, MEDIUM, LOW
+  description    String
+  recommendedFix String
+  createdAt      DateTime  @default(now())
+
+  invoice        Invoice   @relation(fields: [invoiceId], references: [id])
+}
+
+model GSTReturn {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  businessId     String    @db.ObjectId
+  month          String    // e.g., "2026-06"
+  returnType     String    // GSTR-1, GSTR-3B
+  status         String    // FILED, PENDING, OVERDUE
+  paymentDate    DateTime?
+  arn            String?
+  cin            String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  business       Business  @relation(fields: [businessId], references: [id])
+}
+
+model Notification {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String    @db.ObjectId
+  title          String
+  message        String
+  type           String    @default("INFO") // INFO, WARNING, SUCCESS, ERROR
+  read           Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  user           User      @relation(fields: [userId], references: [id])
+}
